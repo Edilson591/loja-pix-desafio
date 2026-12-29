@@ -26,8 +26,14 @@ try {
   const evaluate = async expression => (await send('Runtime.evaluate', { expression, returnByValue: true })).result.value;
   await send('Page.enable');
   await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
-  await send('Page.addScriptToEvaluateOnNewDocument', { source: `window.fetch = () => {
+  await send('Page.addScriptToEvaluateOnNewDocument', { source: `window.fetch = (url) => {
     const mode = new URLSearchParams(location.search).get('mode');
+    if (String(url).includes('/orders/')) {
+      const status = mode === 'approved' ? 'paid' : mode === 'cancelled' ? 'cancelled' : 'pending';
+      const attemptStatus = mode === 'declined' ? 'declined' : mode === 'expired' ? 'expired' : 'pending';
+      const order = {id:'1',product_id:'1',amount_cents:2990,status,access_code:mode === 'approved' ? 'TESTE-123' : null,expires_at:'2099-01-01T00:00:00Z',current_attempt:{status:attemptStatus,gateway:'mock',qr_code:null,pix_copy_paste:'SIMULACAO-SEM-VALOR',expires_at:null}};
+      return Promise.resolve(new Response(JSON.stringify(order), {headers:{'Content-Type':'application/json'}}));
+    }
     if (mode === 'loading') return new Promise(() => {});
     if (mode === 'error') return Promise.resolve(new Response('', {status: 500}));
     if (mode === 'empty') return Promise.resolve(new Response('[]', {headers:{'Content-Type':'application/json'}}));
@@ -63,7 +69,13 @@ try {
   assert.equal(await evaluate('getComputedStyle(document.querySelector("#name")).outlineStyle !== "none"'), true, 'O campo inválido em foco deve ter destaque visível');
   await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 720, deviceScaleFactor: 1, mobile: true });
   assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'), true, 'O checkout não deve ter rolagem horizontal em 320 px');
-  console.log('Interface em 390 px: carregamento, erro, teclado, foco e validação verificados.');
+  for (const [mode, expected] of [['pending', 'Aguardando pagamento'], ['approved', 'TESTE-123'], ['declined', 'Pagamento recusado'], ['expired', 'Pix expirado'], ['cancelled', 'Pedido cancelado']]) {
+    await send('Page.navigate', { url: `http://127.0.0.1:5179/pedidos/1?mode=${mode}` });
+    await waitFor(() => text(expected));
+    assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'), true, `Rolagem horizontal no estado ${mode}`);
+  }
+  assert.equal(await evaluate('document.querySelectorAll("main button").length'), 0, 'Pedido cancelado não oferece nova tentativa');
+  console.log('Interface: carregamento, erro, teclado, foco, validação e estados de pedido verificados com respostas simuladas.');
 } finally {
   socket?.close();
   browser.kill();

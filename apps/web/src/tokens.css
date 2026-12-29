@@ -1,0 +1,36 @@
+:root {
+  --font-system: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --color-ink: #18334a;
+  --color-background: #f3f6f8;
+  --color-white: #fff;
+  --color-accent: #087c69;
+  --color-accent-hover: #066958;
+  --color-muted: #526879;
+  --color-disabled: #dce5e7;
+  --color-secondary-border: #c5d3da;
+  --color-secondary-hover: #e9f0f1;
+  --color-border: #d5e0e5;
+  --color-input-border: #b8c9d1;
+  --color-input-error: #b42318;
+  --color-error: #a1221a;
+  --color-skeleton: #dfe9ec;
+  --color-pending-bg: #fff1c7;
+  --color-pending-text: #754a00;
+  --color-approved-bg: #ddf3e9;
+  --color-approved-text: #12613e;
+  --color-declined-bg: #fde5e2;
+  --color-declined-text: #9b211b;
+  --color-expired-bg: #eae7f6;
+  --color-expired-text: #544288;
+  --color-cancelled-bg: #e4ebef;
+  --color-cancelled-text: #415767;
+  --radius-field: 8px;
+  --radius-button: 10px;
+  --radius-card: 12px;
+  --radius-badge: 20px;
+  --space-xs: 6px;
+  --space-sm: 12px;
+  --space-md: 18px;
+  --space-lg: 24px;
+  --control-height: 50px;
+}
