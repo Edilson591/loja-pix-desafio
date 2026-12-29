@@ -11,7 +11,7 @@
 
 O back-end usa um único `AppModule` e organiza responsabilidades em `health`, `products`, `orders` e `payments`. Controllers delegam aos serviços; o acesso ao banco passa pelo Prisma. O domínio mantém a máquina de estados do pedido em `orders/order-state.ts`, e o contrato `PaymentGateway` isola operações e verificação de assinatura do adapter. O único adapter implementado por enquanto é o mock; staging real pertence à SPEC 08.
 
-O processamento de eventos, reconciliação e expiração ocorre em segundo plano com persistência, transações e controle de concorrência. O GET de pedido é leitura pura. Foram extraídos serviços para saúde e produtos porque seus controllers acessavam diretamente o Prisma; a dependência concreta do mock no serviço e no bootstrap foi substituída pela interface injetada. Essas alterações preservam endpoints e regras existentes. CORS restrito, Helmet e rate limit continuam previstos para a SPEC 07, não são proteções já implementadas.
+O processamento de eventos, reconciliação e expiração ocorre em segundo plano com persistência, transações e controle de concorrência. O GET de pedido é leitura pura. Foram extraídos serviços para saúde e produtos porque seus controllers acessavam diretamente o Prisma; a dependência concreta do mock no serviço e no bootstrap foi substituída pela interface injetada. Essas alterações preservam endpoints e regras existentes. A SPEC 07 adiciona Helmet, CORS restrito à origem configurada e rate limit aos POSTs do cliente.
 
 ## Antes da SPEC 01 — ação fora do código (29/12)
 

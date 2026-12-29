@@ -5,12 +5,36 @@ on: [push]
 jobs:
   lint-build:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: loja_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d loja_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/loja_test?schema=public
+      MOCK_WEBHOOK_SECRET: integration-only-not-real
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
       - run: npm ci --prefix apps/api
       - run: npm ci --prefix apps/web
       - run: npm run lint
       - run: npm run build
+      - run: npm --prefix apps/api test
+      - run: npm --prefix apps/api run test:integration
+      - name: Testar interface no navegador
+        run: node test/interface.mjs
+        working-directory: apps/web
+        env:
+          BROWSER_PATH: /usr/bin/google-chrome

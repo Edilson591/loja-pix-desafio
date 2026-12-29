@@ -50,9 +50,19 @@ No PowerShell, se a política local bloquear `npm.ps1`, use `npm.cmd` no lugar d
 
 Na raiz, execute `npm run lint` e `npm run build`. Para formatar uma aplicação, use `npm --prefix apps/api run format` ou `npm --prefix apps/web run format`.
 
-Para executar os testes unitários da máquina de estados, use `npm --prefix apps/api test`.
+Depois do build, execute os testes unitários da API com `npm --prefix apps/api test` (Vitest e testes Node). A CI também executa o teste de interface no navegador com dados simulados.
 
-Para os testes de integração de webhook, crie um banco PostgreSQL dedicado cujo nome termine em `_test`, configure `DATABASE_URL` e um `MOCK_WEBHOOK_SECRET` de teste no ambiente da API, aplique as migrations e o seed nesse banco e inicie a API com essas mesmas variáveis. Em outro terminal com as mesmas variáveis, execute `npm --prefix apps/api run test:integration:webhook`. A suíte rejeita nomes de banco sem o sufixo `_test` e altera os dados do banco de teste; não use dados que precise preservar.
+Para os testes de integração, crie um banco PostgreSQL **dedicado** cujo nome termine em `_test`. A suíte rejeita outro nome antes de executar migrations ou limpar dados; ela **apaga eventos, tentativas e pedidos desse banco de teste**. Após o build, passe `DATABASE_URL` explicitamente no ambiente e execute `npm --prefix apps/api run test:integration`. O comando aplica migrations e seed, inicia uma API isolada na porta 3301 e executa testes de integração com Supertest e testes de webhook. Não use um banco com dados que precise preservar.
+
+Por exemplo, com o PostgreSQL local já iniciado e um banco `loja_test` criado, no PowerShell:
+
+```powershell
+$env:DATABASE_URL = 'postgresql://loja_dev:loja_dev@127.0.0.1:5432/loja_test?schema=public'
+npm.cmd --prefix apps/api run test:integration
+Remove-Item Env:DATABASE_URL
+```
+
+Para configurar uma origem diferente para o front-end, ajuste `FRONTEND_ORIGIN` no ambiente da API; o padrão é `http://localhost:5173`. A origem deve ser a URL exata, sem barra final.
 
 ## Arquitetura do back-end
 
@@ -80,9 +90,9 @@ O Nest usa um único `AppModule`, com responsabilidades agrupadas em `health`, `
 
 - O valor do pedido vem do banco, em centavos; dados de entrada são validados e segredos permanecem no ambiente do back-end.
 - A assinatura do webhook mock é validada sobre o corpo bruto antes da interpretação do JSON. O formato real do gateway ainda depende da documentação e da integração de staging.
-- **CORS restrito, rate limit e Helmet ainda não estão implementados**; são previstos na SPEC 07. Não considerar essas proteções ativas nesta etapa.
+- Helmet e CORS estão ativos, este último limitado a `FRONTEND_ORIGIN`. Os POSTs de pedido, tentativa e cancelamento compartilham limite de 30 requisições por minuto por IP; GET e webhook ficam fora desse limite. O contador fica em memória por instância e não é distribuído entre réplicas.
 - Não há autenticação: quem tiver a URL ou o ID do pedido pode consultar os dados expostos. Cancelamento local não cancela a cobrança no gateway; aprovação posterior precisa de tratamento operacional.
-- Em 29/12/2026, `npm audit --omit=dev` na API apontou **12 alertas** (8 altos e 4 moderados), incluindo dependências transitivas. A revisão de correções compatíveis está prevista na SPEC 07; não foi aplicada atualização forçada.
+- Em 29/12/2026, o audit da API apontou **27 alertas** no total (2 críticos, 11 altos, 11 moderados e 3 baixos); `npm audit --omit=dev` apontou **11** (7 altos e 4 moderados). Os críticos estão em dependências de desenvolvimento; há também alertas de produção. Foi atualizada uma dependência transitiva compatível (`path-to-regexp`), sem `--force`; os restantes exigem revisão ou atualizações potencialmente incompatíveis.
 
 Para parar o banco, execute `docker compose stop`. Para reiniciá-lo, `docker compose up -d`. Não use `docker compose down -v` se quiser preservar os dados.
 
