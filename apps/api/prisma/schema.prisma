@@ -41,6 +41,35 @@ model Order {
   expiresAt     DateTime    @map("expires_at")
   createdAt     DateTime    @default(now()) @map("created_at")
   updatedAt     DateTime    @updatedAt @map("updated_at")
+  attempts      PaymentAttempt[]
 
   @@map("orders")
+}
+
+enum PaymentStatus {
+  pending
+  approved
+  declined
+  expired
+  cancelled
+}
+
+model PaymentAttempt {
+  id               String        @id @default(cuid())
+  orderId          String        @map("order_id")
+  order            Order         @relation(fields: [orderId], references: [id])
+  gateway          String
+  gatewayPaymentId String?       @map("gateway_payment_id")
+  method           String        @default("pix")
+  status           PaymentStatus @default(pending)
+  qrCode           String?       @map("qr_code")
+  pixCopyPaste     String?       @map("pix_copy_paste")
+  idempotencyKey   String        @unique @map("idempotency_key")
+  rawResponse      Json?         @map("raw_response")
+  expiresAt        DateTime?     @map("expires_at")
+  createdAt        DateTime      @default(now()) @map("created_at")
+  updatedAt        DateTime      @updatedAt @map("updated_at")
+
+  @@index([orderId, createdAt])
+  @@map("payment_attempts")
 }
