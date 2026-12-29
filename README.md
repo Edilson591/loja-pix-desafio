@@ -1,6 +1,36 @@
 # Loja Pix
 
-Loja de produtos digitais em desenvolvimento, com catálogo disponível pela API.
+Loja de produtos digitais com vitrine, checkout e acompanhamento de Pix simulado. O mock é o padrão para testar aprovação, recusa, expiração e cancelamento.
+
+![Referência visual das telas da loja](design/page.png)
+
+O desenho editável em [`design/loja-pix.pen`](design/loja-pix.pen) fez parte do processo de design; a imagem acima é uma exportação do desenho.
+
+## Execução rápida — Docker Compose
+
+Com Docker Desktop e Node.js 20+ instalados, copie `.env.example` para `.env`, `apps/api/.env.example` para `apps/api/.env` e `apps/web/.env.example` para `apps/web/.env`. Em seguida, na raiz:
+
+```sh
+docker compose up --build
+```
+
+O Compose inicia PostgreSQL e API; **migrations e seed são aplicados automaticamente** quando o banco fica disponível. A API fica em `http://localhost:3000/api/v1` e o Swagger em `http://localhost:3000/api/v1/docs`.
+
+Em outro terminal, instale e inicie o front-end em desenvolvimento:
+
+```sh
+npm --prefix apps/web install
+npm run dev:web
+```
+
+Abra `http://localhost:5173`. Para servir o build estático em vez do servidor de desenvolvimento:
+
+```sh
+npm --prefix apps/web run build
+npm --prefix apps/web exec -- vite preview --host 127.0.0.1 --port 5173 --strictPort
+```
+
+Esses comandos do front-end são separados: `docker compose up` inicia apenas banco e API.
 
 ## Pré-requisitos
 
@@ -8,7 +38,7 @@ Loja de produtos digitais em desenvolvimento, com catálogo disponível pela API
 - Docker Desktop com Docker Compose.
 - Portas 3000 (API), 5173 (web) e 5432 (PostgreSQL) disponíveis.
 
-## Configuração local
+## Desenvolvimento local
 
 Copie `.env.example` da raiz para `.env`, `apps/api/.env.example` para `apps/api/.env` e `apps/web/.env.example` para `apps/web/.env`. Os valores são exemplos para desenvolvimento local. Ajuste a URL da API caso altere as credenciais do PostgreSQL. Nunca versione arquivos `.env` reais.
 
@@ -17,7 +47,7 @@ Instale as dependências separadamente, a partir da raiz:
 ```sh
 npm --prefix apps/api install
 npm --prefix apps/web install
-docker compose up -d
+docker compose up -d db
 npm --prefix apps/api run db:migrate
 npm --prefix apps/api run db:seed
 ```
@@ -34,7 +64,35 @@ npm run dev:web
 
 Abra `http://localhost:5173`. A saúde da API está em `http://localhost:3000/api/v1/health`: retorna 200 com banco disponível e 503 quando indisponível. O banco mantém dados no volume Docker `postgres_data`.
 
-Os produtos ativos estão disponíveis em `GET http://localhost:3000/api/v1/products` e `GET http://localhost:3000/api/v1/products/:id`. Os preços são inteiros em centavos. A migration cria a tabela e a constraint de preço; o seed cria ou atualiza os três produtos pelo slug e pode ser executado novamente sem duplicá-los. A vitrine ainda será implementada em etapa posterior.
+Os produtos ativos estão disponíveis em `GET http://localhost:3000/api/v1/products` e `GET http://localhost:3000/api/v1/products/:id`. Os preços são inteiros em centavos. A migration cria a tabela e a constraint de preço; o seed cria ou atualiza os três produtos pelo slug e pode ser executado novamente sem duplicá-los.
+
+### Variáveis de ambiente
+
+| Variável | Onde | Uso |
+|---|---|---|
+| `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | `.env` na raiz | Banco local do Compose; os exemplos são apenas para desenvolvimento. |
+| `POSTGRES_PORT`, `API_PORT` | Ambiente do Compose, opcionais | Portas publicadas; padrão 5432 e 3000. |
+| `DATABASE_URL` | `apps/api/.env` | Conexão da API local; no Compose é substituída pela conexão interna com `db`. |
+| `FRONTEND_ORIGIN` | `apps/api/.env` | Origem permitida pelo CORS; padrão `http://localhost:5173`. |
+| `PAYMENT_GATEWAY` | `apps/api/.env` | `mock` por padrão ou `juntosefaz` para staging parcial. |
+| `JUNTOSEFAZ_TOKEN`, `JUNTOSEFAZ_BASE_URL` | `apps/api/.env` | Credencial privada e URL do staging, usadas apenas pelo back-end. |
+| `MOCK_WEBHOOK_SECRET` | `apps/api/.env` | Segredo para autenticar o webhook mock; não necessário para reconciliação do mock. |
+| `RECONCILIATION_INTERVAL_MS` | `apps/api/.env` | Intervalo do job; padrão 3000 ms e mínimo 1000 ms. |
+| `VITE_API_URL` | `apps/web/.env` | URL pública da API; exemplo `http://localhost:3000/api/v1`. Não coloque segredos em variáveis `VITE_`. |
+
+### Documentação e endpoints
+
+O [Swagger UI](http://localhost:3000/api/v1/docs) e o [OpenAPI JSON](http://localhost:3000/api/v1/docs-json) ficam disponíveis com a API em execução. O JSON pode ser salvo pelo navegador ou por `curl http://localhost:3000/api/v1/docs-json -o openapi.json`.
+
+| Método | Caminho | Finalidade |
+|---|---|---|
+| GET | `/api/v1/health` | Saúde da API e do banco. |
+| GET | `/api/v1/products`, `/api/v1/products/:id` | Catálogo ativo. |
+| POST | `/api/v1/orders` | Criar pedido com valor do banco. |
+| GET | `/api/v1/orders/:id` | Consultar pedido e tentativa atual, sem alterar estado. |
+| POST | `/api/v1/orders/:id/payment-attempts` | Criar ou recuperar tentativa Pix pendente. |
+| POST | `/api/v1/orders/:id/cancel` | Cancelar pedido pendente e tentativa local. |
+| POST | `/api/v1/webhooks/payment` | Receber evento mock autenticado. |
 
 Para criar um pedido, envie `POST /api/v1/orders` com JSON contendo apenas `product_id`, `customer_name` e `customer_email`. Consulte com `GET /api/v1/orders/:id` e cancele um pedido pendente dentro do prazo com `POST /api/v1/orders/:id/cancel`. O preço é copiado do produto no servidor e o prazo é de duas horas.
 
@@ -51,6 +109,13 @@ O provedor não documenta garantia de idempotência de criação nesse ambiente.
 O webhook de desenvolvimento `POST /api/v1/webhooks/payment` aceita eventos mock JSON com `event_id`, `gateway_payment_id` e `status` (`approved`, `declined` ou `expired`). Configure `MOCK_WEBHOOK_SECRET` apenas no ambiente da API e envie no cabeçalho `x-mock-signature` o HMAC-SHA256 hexadecimal dos bytes exatos do corpo, usando esse segredo. A assinatura é validada antes de interpretar o JSON; sem segredo configurado, o webhook rejeita requisições. Esse contrato é somente do mock, não uma afirmação sobre a assinatura do gateway real.
 
 Eventos autenticados são persistidos antes da resposta HTTP 200 e processados em segundo plano. O job executa a cada três segundos por padrão, ajustáveis via `RECONCILIATION_INTERVAL_MS` (mínimo 1000 ms); falhas são retomadas após pelo menos esse intervalo, até cinco tentativas, quando passam para análise manual (`needs_review`). Pagamentos desconhecidos, ambíguos ou resultados conflitantes/tardios também são encaminhados para análise. O job expira pedidos fora do prazo e suas tentativas pendentes; o GET de acompanhamento continua somente de leitura. O cancelamento local não impede pagamento no gateway: cobranças aprovadas tardiamente exigem tratamento operacional e não liberam acesso automaticamente.
+
+### Teste manual do mock
+
+1. Com o gateway `mock`, abra a vitrine, escolha um produto e preencha nome e e-mail.
+2. Para aprovação, use um e-mail fictício como `teste@example.com`. Após alguns segundos, a tela deve mostrar o código de acesso.
+3. Para recusa, use `recusa@example.com`; para expiração da tentativa, `expira@example.com`. A tela oferece outra tentativa enquanto o pedido permanecer válido.
+4. O código Pix mostrado é apenas uma simulação e não pode ser pago. Ao chegar a cinco recusas, o pedido termina como `failed`.
 
 No PowerShell, se a política local bloquear `npm.ps1`, use `npm.cmd` no lugar de `npm`.
 
@@ -102,8 +167,12 @@ O prazo de duas horas é definido em `orders/orders.service.ts`. Em `payments/pa
 - A assinatura do webhook mock é validada sobre o corpo bruto antes da interpretação do JSON. O formato real do gateway ainda depende da documentação e da integração de staging.
 - Helmet e CORS estão ativos, este último limitado a `FRONTEND_ORIGIN`. Os POSTs de pedido, tentativa e cancelamento compartilham limite de 30 requisições por minuto por IP; GET e webhook ficam fora desse limite. O contador fica em memória por instância e não é distribuído entre réplicas.
 - Não há autenticação: quem tiver a URL ou o ID do pedido pode consultar os dados expostos. Cancelamento local não cancela a cobrança no gateway; aprovação posterior precisa de tratamento operacional.
-- Em 29/12/2026, o audit da API apontou **27 alertas** no total (2 críticos, 11 altos, 11 moderados e 3 baixos); `npm audit --omit=dev` apontou **11** (7 altos e 4 moderados). Os críticos estão em dependências de desenvolvimento; há também alertas de produção. Foi atualizada uma dependência transitiva compatível (`path-to-regexp`), sem `--force`; os restantes exigem revisão ou atualizações potencialmente incompatíveis.
+- Em 29/12/2026, após adicionar Swagger, o audit da API apontou **30 alertas** no total (2 críticos, 14 altos, 11 moderados e 3 baixos); `npm audit --omit=dev` apontou **14** (10 altos e 4 moderados). Os críticos estão em dependências de desenvolvimento; há também alertas de produção. Foi atualizada uma dependência transitiva compatível (`path-to-regexp`), sem `--force`; os restantes exigem revisão ou atualizações potencialmente incompatíveis.
+
+### Uso de IA
+
+O projeto foi desenvolvido com assistência de IA via OpenCode para estruturar especificações, implementar e revisar partes do código, documentar e executar verificações. Edilson revisou as etapas e aprovou a continuidade; os comandos de testes e a CI permitem reproduzir as verificações. A integração de staging e suas limitações estão descritas separadamente acima.
 
 Para parar o banco, execute `docker compose stop`. Para reiniciá-lo, `docker compose up -d`. Não use `docker compose down -v` se quiser preservar os dados.
 
-Nesta etapa, o Compose inicia somente o banco; a API e o front-end são iniciados separadamente em desenvolvimento.
+O Compose inicia banco e API; o front-end é iniciado separadamente conforme as instruções no início deste README.
