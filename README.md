@@ -1,6 +1,6 @@
 # Loja Pix
 
-Fundação de uma loja de produtos digitais. O catálogo e o fluxo de pagamento serão implementados nas próximas etapas.
+Loja de produtos digitais em desenvolvimento, com catálogo disponível pela API.
 
 ## Pré-requisitos
 
@@ -18,6 +18,8 @@ Instale as dependências separadamente, a partir da raiz:
 npm --prefix apps/api install
 npm --prefix apps/web install
 docker compose up -d
+npm --prefix apps/api run db:migrate
+npm --prefix apps/api run db:seed
 ```
 
 Em dois terminais, execute:
@@ -31,6 +33,8 @@ npm run dev:web
 ```
 
 Abra `http://localhost:5173`. A saúde da API está em `http://localhost:3000/api/v1/health`: retorna 200 com banco disponível e 503 quando indisponível. O banco mantém dados no volume Docker `postgres_data`.
+
+Os produtos ativos estão disponíveis em `GET http://localhost:3000/api/v1/products` e `GET http://localhost:3000/api/v1/products/:id`. Os preços são inteiros em centavos. A migration cria a tabela e a constraint de preço; o seed cria ou atualiza os três produtos pelo slug e pode ser executado novamente sem duplicá-los. A vitrine ainda será implementada em etapa posterior.
 
 No PowerShell, se a política local bloquear `npm.ps1`, use `npm.cmd` no lugar de `npm`.
 

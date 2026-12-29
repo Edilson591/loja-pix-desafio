@@ -4,6 +4,7 @@
 Consolidar a segurança básica e os testes do fluxo, ampliando a CI mínima da SPEC 01.
 
 ## Segurança e observabilidade
+- Revisar os alertas identificados por `npm audit` na SPEC 01, distinguindo dependências de produção e desenvolvimento. O audit com `--omit=dev` também apontou vulnerabilidades, portanto não presumir que sejam apenas de ferramentas de desenvolvimento. Avaliar atualizações compatíveis sem usar `npm audit fix --force`; documentar os alertas que restarem como limitações conhecidas.
 - Configurar Helmet, CORS restrito à origem configurada do front-end e validação de entrada com rejeição de campos inesperados.
 - Aplicar rate limit de **30 requisições por minuto por IP** aos POSTs do cliente de criação de pedido e tentativa de pagamento. Proteger também os demais POSTs do cliente, como cancelamento, com o mesmo limite. O polling via GET não entra nesse limite.
 - O endpoint de webhook fica fora desse rate limit para aceitar rajadas e reenvios legítimos; protegê-lo pela validação de assinatura ou origem conforme o gateway, como definido na SPEC 05.
