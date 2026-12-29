@@ -1,0 +1,10 @@
+{
+  "private": true,
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "dev:api": "npm --prefix apps/api run dev",
+    "dev:web": "npm --prefix apps/web run dev",
+    "lint": "npm --prefix apps/api run lint && npm --prefix apps/web run lint",
+    "build": "npm --prefix apps/api run build && npm --prefix apps/web run build"
+  }
+}
