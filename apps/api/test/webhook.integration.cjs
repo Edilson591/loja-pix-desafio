@@ -8,7 +8,7 @@ if (!url || !new URL(url).pathname.slice(1).endsWith('_test')) throw new Error('
 const secret = process.env.MOCK_WEBHOOK_SECRET;
 if (!secret) throw new Error('MOCK_WEBHOOK_SECRET obrigatório para o teste');
 const db = new PrismaClient();
-const base = 'http://127.0.0.1:3000/api/v1';
+const base = `http://127.0.0.1:${process.env.TEST_API_PORT || 3000}/api/v1`;
 after(async () => db.$disconnect());
 
 async function waitFor(check, timeout = 15000) {

@@ -114,12 +114,12 @@ export class PaymentsService implements OnApplicationBootstrap, OnModuleDestroy 
           const order = await this.prisma.order.findUniqueOrThrow({ where: { id: ready.orderId } });
           const status = await this.gateway.getPayment(order, ready);
           if (status !== PaymentStatus.pending) await this.applyResult(ready.id, status);
-        } catch (error) {
-          this.logger.warn(`Falha ao reconciliar tentativa ${attempt.id}: ${error instanceof Error ? error.message : 'erro'}`);
+        } catch {
+          this.logger.warn(JSON.stringify({ message: 'Falha ao reconciliar tentativa', attemptId: attempt.id, orderId: attempt.orderId }));
         }
       }
-    } catch (error) {
-      this.logger.warn(`Falha na reconciliação: ${error instanceof Error ? error.message : 'erro'}`);
+    } catch {
+      this.logger.warn(JSON.stringify({ message: 'Falha na reconciliação' }));
     } finally {
       this.running = false;
     }
@@ -155,8 +155,8 @@ export class PaymentsService implements OnApplicationBootstrap, OnModuleDestroy 
           processedAt: result ? new Date() : null,
         } });
       });
-    } catch (error) {
-      this.logger.warn(`Falha ao processar evento ${eventId}: ${error instanceof Error ? error.message : 'erro'}`);
+    } catch {
+      this.logger.warn(JSON.stringify({ message: 'Falha ao processar evento', eventId }));
       await this.prisma.webhookEvent.updateMany({ where: { id: eventId, status: { in: [WebhookEventStatus.received, WebhookEventStatus.failed] } }, data: { status: WebhookEventStatus.failed, attemptCount: { increment: 1 }, lastError: 'Falha ao processar evento' } });
       await this.prisma.webhookEvent.updateMany({ where: { id: eventId, status: WebhookEventStatus.failed, attemptCount: { gte: 5 } }, data: { status: WebhookEventStatus.needs_review } });
     }
