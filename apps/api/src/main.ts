@@ -8,6 +8,8 @@ import helmet from 'helmet';
 import { rateLimit } from 'express-rate-limit';
 import { PAYMENT_GATEWAY, PaymentGateway } from './payments/payment-gateway';
 import { HttpExceptionFilter } from './http-exception.filter';
+import { SwaggerModule } from '@nestjs/swagger';
+import { createOpenApi } from './openapi';
 
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule, { bodyParser: false });
@@ -40,6 +42,7 @@ async function bootstrap(): Promise<void> {
   app.setGlobalPrefix('api/v1');
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
   app.useGlobalFilters(new HttpExceptionFilter());
+  SwaggerModule.setup('api/v1/docs', app, createOpenApi(app), { jsonDocumentUrl: 'api/v1/docs-json', customSiteTitle: 'Loja Pix — API' });
   app.enableShutdownHooks();
   const port = process.env.NODE_ENV === 'test' ? Number(process.env.TEST_API_PORT ?? 3000) : 3000;
   await app.listen(port);

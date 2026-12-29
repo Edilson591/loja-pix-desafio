@@ -30,6 +30,20 @@ beforeAll(async () => { product = await db.product.findFirstOrThrow({ where: { a
 afterAll(async () => db.$disconnect());
 
 describe.sequential('fluxos da API com banco isolado', () => {
+  it('publica Swagger e OpenAPI com rotas e contrato de pedido', async () => {
+    await api.get('/api/v1/docs').expect(200).expect('Content-Type', /html/);
+    const response = await api.get('/api/v1/docs-json').expect(200);
+    expect(Object.keys(response.body.paths).sort()).toEqual([
+      '/api/v1/health', '/api/v1/orders', '/api/v1/orders/{id}',
+      '/api/v1/orders/{id}/cancel', '/api/v1/orders/{id}/payment-attempts',
+      '/api/v1/products', '/api/v1/products/{id}', '/api/v1/webhooks/payment',
+    ].sort());
+    expect(response.body.components.schemas.CreateOrder.required.sort()).toEqual(['customer_email', 'customer_name', 'product_id']);
+    expect(response.body.paths['/api/v1/orders'].post.responses['201']).toBeDefined();
+    expect(response.body.paths['/api/v1/orders/{id}/cancel'].post.responses['201']).toBeDefined();
+    expect(response.body.paths['/api/v1/webhooks/payment'].post.responses['200']).toBeDefined();
+  });
+
   it('valida entrada e mantém preço calculado no servidor', async () => {
     await api.post('/api/v1/orders').send({ product_id: product.id, customer_name: 'Teste', customer_email: 'teste@example.com', amount_cents: 1 }).expect(400);
     const response = await api.post('/api/v1/orders').send({ product_id: product.id, customer_name: 'Teste', customer_email: 'teste@example.com' }).expect(201);
