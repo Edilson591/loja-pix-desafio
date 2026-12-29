@@ -19,7 +19,7 @@ O Compose inicia PostgreSQL e API; **migrations e seed são aplicados automatica
 Em outro terminal, instale e inicie o front-end em desenvolvimento:
 
 ```sh
-npm --prefix apps/web install
+npm --prefix apps/web ci
 npm run dev:web
 ```
 
@@ -27,7 +27,7 @@ Abra `http://localhost:5173`. Para servir o build estático em vez do servidor d
 
 ```sh
 npm --prefix apps/web run build
-npm --prefix apps/web exec -- vite preview --host 127.0.0.1 --port 5173 --strictPort
+npm --prefix apps/web exec -- vite preview apps/web --host 127.0.0.1 --port 5173 --strictPort
 ```
 
 Esses comandos do front-end são separados: `docker compose up` inicia apenas banco e API.
@@ -45,8 +45,8 @@ Copie `.env.example` da raiz para `.env`, `apps/api/.env.example` para `apps/api
 Instale as dependências separadamente, a partir da raiz:
 
 ```sh
-npm --prefix apps/api install
-npm --prefix apps/web install
+npm --prefix apps/api ci
+npm --prefix apps/web ci
 docker compose up -d db
 npm --prefix apps/api run db:migrate
 npm --prefix apps/api run db:seed
