@@ -1,10 +1,11 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { Order, OrderStatus } from '@prisma/client';
+import { Order, OrderStatus, PaymentAttempt, PaymentStatus } from '@prisma/client';
 import { PrismaService } from '../prisma.service';
 import { CreateOrderDto } from './create-order.dto';
 import { assertOrderTransition } from './order-state';
+import { presentAttempt } from '../payments/payments.service';
 
-function present(order: Order) {
+function present(order: Order, attempt: PaymentAttempt | null = null) {
   return {
     id: order.id,
     product_id: order.productId,
@@ -16,7 +17,7 @@ function present(order: Order) {
     expires_at: order.expiresAt,
     created_at: order.createdAt,
     updated_at: order.updatedAt,
-    current_attempt: null,
+    current_attempt: attempt ? presentAttempt(attempt) : null,
   };
 }
 
@@ -43,13 +44,14 @@ export class OrdersService {
   }
 
   async find(id: string) {
-    const order = await this.prisma.order.findUnique({ where: { id } });
+    const order = await this.prisma.order.findUnique({ where: { id }, include: { attempts: { orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 1 } } });
     if (!order) throw new NotFoundException('Pedido não encontrado');
-    return present(order);
+    return present(order, order.attempts[0]);
   }
 
   async cancel(id: string) {
     return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM orders WHERE id = ${id} FOR UPDATE`;
       const order = await tx.order.findUnique({ where: { id } });
       if (!order) throw new NotFoundException('Pedido não encontrado');
       assertOrderTransition(order.status, OrderStatus.cancelled);
@@ -58,7 +60,9 @@ export class OrdersService {
         data: { status: OrderStatus.cancelled },
       });
       if (result.count !== 1) throw new ConflictException('Pedido não pode ser cancelado');
-      return present(await tx.order.findUniqueOrThrow({ where: { id } }));
+      await tx.paymentAttempt.updateMany({ where: { orderId: id, status: PaymentStatus.pending }, data: { status: PaymentStatus.cancelled } });
+      const attempt = await tx.paymentAttempt.findFirst({ where: { orderId: id }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }] });
+      return present(await tx.order.findUniqueOrThrow({ where: { id } }), attempt);
     });
   }
 }

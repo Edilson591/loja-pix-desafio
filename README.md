@@ -36,7 +36,9 @@ Abra `http://localhost:5173`. A saúde da API está em `http://localhost:3000/ap
 
 Os produtos ativos estão disponíveis em `GET http://localhost:3000/api/v1/products` e `GET http://localhost:3000/api/v1/products/:id`. Os preços são inteiros em centavos. A migration cria a tabela e a constraint de preço; o seed cria ou atualiza os três produtos pelo slug e pode ser executado novamente sem duplicá-los. A vitrine ainda será implementada em etapa posterior.
 
-Para criar um pedido, envie `POST /api/v1/orders` com JSON contendo apenas `product_id`, `customer_name` e `customer_email`. Consulte com `GET /api/v1/orders/:id` e cancele um pedido pendente dentro do prazo com `POST /api/v1/orders/:id/cancel`. O preço é copiado do produto no servidor e o prazo é de duas horas. Pagamentos, tentativas e expiração automática serão implementados nas próximas etapas.
+Para criar um pedido, envie `POST /api/v1/orders` com JSON contendo apenas `product_id`, `customer_name` e `customer_email`. Consulte com `GET /api/v1/orders/:id` e cancele um pedido pendente dentro do prazo com `POST /api/v1/orders/:id/cancel`. O preço é copiado do produto no servidor e o prazo é de duas horas. A expiração automática do pedido será implementada na próxima etapa.
+
+Com `PAYMENT_GATEWAY=mock`, `POST /api/v1/orders/:id/payment-attempts` cria uma tentativa Pix simulada. O código retornado é fictício, não é um Pix válido e não movimenta dinheiro. O processo em segundo plano consulta a tentativa depois de aproximadamente cinco segundos: e-mails contendo `recusa@` resultam em recusa, `expira@` em expiração e os demais em aprovação. Repetir a criação retorna a tentativa pendente; após falha de criação, a mesma chave é reutilizada na recuperação. O mock é determinístico e não depende de temporizador em memória. O cancelamento é local e não cancela cobranças de um gateway externo.
 
 No PowerShell, se a política local bloquear `npm.ps1`, use `npm.cmd` no lugar de `npm`.
 
