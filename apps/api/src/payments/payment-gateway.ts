@@ -17,6 +17,7 @@ export interface GatewayWebhook {
 
 export interface PaymentGateway {
   readonly name: string;
+  readonly supportsIdempotentCreation: boolean;
   createPixPayment(order: Order, attempt: PaymentAttempt): Promise<GatewayPayment>;
   getPayment(order: Order, attempt: PaymentAttempt): Promise<PaymentStatus>;
   verifyWebhookSignature(rawBody: Buffer, headers: Record<string, string | string[] | undefined>): boolean;

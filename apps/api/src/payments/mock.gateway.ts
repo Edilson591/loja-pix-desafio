@@ -13,6 +13,7 @@ export function validMockSignature(rawBody: Buffer, signature: string | string[]
 @Injectable()
 export class MockGateway implements PaymentGateway {
   readonly name = 'mock';
+  readonly supportsIdempotentCreation = true;
 
   async createPixPayment(order: Order, attempt: PaymentAttempt): Promise<GatewayPayment> {
     return {

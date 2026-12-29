@@ -20,7 +20,7 @@ test('mock determina resultado pelo tempo persistido e e-mail', async () => {
 });
 
 test('falha de criação permite reenvio com a mesma chave persistida', async () => {
-  const attempt = { id: 'a', orderId: 'o', idempotencyKey: 'chave', gatewayPaymentId: null, status: 'pending' };
+  const attempt = { id: 'a', orderId: 'o', gateway: 'mock', idempotencyKey: 'chave', gatewayPaymentId: null, status: 'pending' };
   const keys = [];
   const db = {
     order: { findUniqueOrThrow: async () => ({ id: 'o', status: 'pending', expiresAt: new Date(Date.now() + 60000) }) },
@@ -29,7 +29,7 @@ test('falha de criação permite reenvio com a mesma chave persistida', async ()
       findUniqueOrThrow: async () => attempt,
     },
   };
-  const gateway = { createPixPayment: async (_order, input) => {
+  const gateway = { name: 'mock', supportsIdempotentCreation: true, createPixPayment: async (_order, input) => {
     keys.push(input.idempotencyKey);
     if (keys.length === 1) throw new Error('timeout');
     return { id: 'mock_chave', pixCopyPaste: 'simulado', qrCode: null, expiresAt: null };

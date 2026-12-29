@@ -44,6 +44,7 @@ async function main() {
     }
     if (!ready) throw new Error('API de teste não ficou pronta');
     run(['--test', 'test/webhook.integration.cjs']);
+    run(['--test', 'test/juntosefaz.integration.cjs']);
     run(['node_modules/vitest/vitest.mjs', 'run', 'test/api.integration.spec.mjs']);
   } finally {
     server.kill();

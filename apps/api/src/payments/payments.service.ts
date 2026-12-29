@@ -63,12 +63,15 @@ export class PaymentsService implements OnApplicationBootstrap, OnModuleDestroy 
           throw new ConflictException('Pedido não aceita pagamento');
         }
         const existing = await tx.paymentAttempt.findFirst({ where: { orderId, status: PaymentStatus.pending } });
-        if (existing) return existing;
+        if (existing) {
+          if (existing.gateway !== this.gateway.name) throw new ConflictException('Tentativa pertence a outro gateway');
+          return existing;
+        }
         return tx.paymentAttempt.create({ data: { orderId, gateway: this.gateway.name, idempotencyKey: randomUUID() } });
       });
     } catch (error) {
       if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== 'P2002') throw error;
-      const existing = await this.prisma.paymentAttempt.findFirst({ where: { orderId, status: PaymentStatus.pending, order: { status: OrderStatus.pending, expiresAt: { gt: new Date() } } } });
+      const existing = await this.prisma.paymentAttempt.findFirst({ where: { orderId, gateway: this.gateway.name, status: PaymentStatus.pending, order: { status: OrderStatus.pending, expiresAt: { gt: new Date() } } } });
       if (!existing) throw error;
       attempt = existing;
     }
@@ -76,10 +79,18 @@ export class PaymentsService implements OnApplicationBootstrap, OnModuleDestroy 
   }
 
   private async ensureCreated(attempt: PaymentAttempt): Promise<PaymentAttempt> {
+    if (attempt.gateway !== this.gateway.name) throw new ConflictException('Tentativa pertence a outro gateway');
     if (attempt.gatewayPaymentId) return attempt;
     const order = await this.prisma.order.findUniqueOrThrow({ where: { id: attempt.orderId } });
     if (attempt.status !== PaymentStatus.pending || order.status !== OrderStatus.pending || order.expiresAt <= new Date()) {
       throw new ConflictException('Pedido não aceita pagamento');
+    }
+    if (!this.gateway.supportsIdempotentCreation) {
+      const claimed = await this.prisma.paymentAttempt.updateMany({
+        where: { id: attempt.id, status: PaymentStatus.pending, gatewayPaymentId: null, creationStartedAt: null },
+        data: { creationStartedAt: new Date() },
+      });
+      if (claimed.count === 0) return this.prisma.paymentAttempt.findUniqueOrThrow({ where: { id: attempt.id } });
     }
     try {
       const payment = await this.gateway.createPixPayment(order, attempt);
@@ -107,10 +118,11 @@ export class PaymentsService implements OnApplicationBootstrap, OnModuleDestroy 
         orderBy: { createdAt: 'asc' }, take: 100,
       });
       for (const event of events) await this.processWebhook(event.id);
-      const pending = await this.prisma.paymentAttempt.findMany({ where: { status: PaymentStatus.pending } });
+      const pending = await this.prisma.paymentAttempt.findMany({ where: { status: PaymentStatus.pending, gateway: this.gateway.name } });
       for (const attempt of pending) {
         try {
           const ready = await this.ensureCreated(attempt);
+          if (!ready.gatewayPaymentId) continue;
           const order = await this.prisma.order.findUniqueOrThrow({ where: { id: ready.orderId } });
           const status = await this.gateway.getPayment(order, ready);
           if (status !== PaymentStatus.pending) await this.applyResult(ready.id, status);
