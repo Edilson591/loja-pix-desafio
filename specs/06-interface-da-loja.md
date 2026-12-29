@@ -3,6 +3,14 @@
 ## Objetivo e dependências
 Construir o fluxo responsivo de compra usando a API das SPECs 02 a 05, sem expor credenciais do gateway no navegador.
 
+## Referência visual
+
+- O arquivo `.pen` versionado no repositório é a referência visual oficial da implementação.
+- Seguir o desenho em layout, cores, espaçamentos, componentes e estados, usando CSS próprio e sem framework de interface pesado.
+- Em caso de divergência entre desenho e comportamento descrito nesta SPEC, o comportamento da SPEC prevalece; registrar a divergência para revisão de Edilson, sem resolvê-la por conta própria.
+- Estados não desenhados devem seguir o padrão visual dos componentes existentes, sem criar outra identidade visual.
+- A acessibilidade continua obrigatória mesmo quando não estiver detalhada no desenho: labels, foco visível, contraste e mensagens acessíveis.
+
 ## Telas e comportamento
 1. **Vitrine:** listar produtos ativos com descrição, preço formatado em reais e ação de compra; apresentar carregamento, erro e lista vazia.
 2. **Checkout:** mostrar produto e preço; validar nome e e-mail com mensagens associadas aos campos. Criar pedido e tentativa; mostrar carregamento e bloquear clique duplo. Assim que a criação do pedido responder com sucesso, guardar seu `order_id` na URL `/pedidos/:id` antes de solicitar a tentativa. Se a chamada de criação da tentativa falhar, o botão de tentar novamente deve chamar apenas a criação de tentativa para esse mesmo pedido, sem criar outro pedido.

@@ -27,6 +27,8 @@ Repositório GitHub `loja-pix-desafio`: **já criado e público**, com primeiro 
 
 Meta do dia: SPECs 01 a 04 concluídas, fluxo Pix simulado funcionando, commits feitos e CI verde.
 
+Em paralelo às SPECs 02 a 04, Edilson desenha o arquivo `.pen` hoje, com foco em celular e timebox de 30 a 45 minutos. O desenho não bloqueia o desenvolvimento do back-end.
+
 | SPEC | Implementação assistida + revisão | Conclusão objetiva |
 |---|---:|---|
 | [01 — Fundação](01-fundacao-do-projeto.md) | 1h30 | Todos os critérios de aceite da SPEC 01 cumpridos, incluindo banco e API acessíveis, lint e build passando e workflow real verde no GitHub. |
@@ -43,6 +45,8 @@ A SPEC 04 exige que o mock seja resolvido pelo job de reconciliação, definido 
 ## Cronograma — 30/12/2026
 
 Meta do dia: SPECs 05 a 09 concluídas, respeitando os cortes, e e-mail de entrega enviado.
+
+A SPEC 06 será implementada a partir do desenho aprovado por Edilson. Se o desenho não ficar pronto em 29/12, a SPEC 06 seguirá pela descrição textual, sem atrasar a entrega.
 
 | SPEC | Implementação assistida + revisão | Conclusão objetiva |
 |---|---:|---|
