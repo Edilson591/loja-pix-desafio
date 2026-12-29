@@ -22,3 +22,7 @@ Reservar **no máximo 1 hora e 30 minutos** para a tentativa de integração rea
 - [ ] Instruções de configuração e teste de staging constam no README.
 - [ ] O README identifica se o teste usou webhook por URL pública, reconciliação ou ambos, e explica como reproduzir o caminho usado.
 - [ ] Sem acesso ao staging, manter mock funcional e documentar explicitamente a integração real como pendente, sem alegar validação real.
+
+## Registro da integração parcial — 29/12/2026
+
+O staging oficial documenta respostas simuladas sem persistência; `GET /payments/:id` não consulta o estado criado. Foi aprovada a implementação parcial da criação e consulta, mantendo o mock como padrão para o fluxo completo. Não tratar a consulta demonstrativa como confirmação de pagamento. Como não foi encontrada garantia de idempotência de criação nem autenticação de webhook na documentação consultada, não reenviar automaticamente uma criação de resultado incerto e recusar webhooks de staging. As verificações realizadas e limitações estão registradas no README; a atualização confiável do estado por webhook ou reconciliação permanece não validada.
