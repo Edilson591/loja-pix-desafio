@@ -12,7 +12,7 @@ Preparar uma entrega executável, verificável e honesta sobre o que foi impleme
 ## API e README
 - Disponibilizar Swagger UI em `/api/v1/docs` e exportar OpenAPI JSON.
 - Organizar README: descrição e screenshot ou GIF; execução via Compose e desenvolvimento; tabela de variáveis; diagrama textual da arquitetura; endpoints e Swagger; pagamento e estados; teste manual de aprovação e recusa; testes automatizados; uso de IA e revisão; limitações e próximos passos.
-- Mencionar no README o arquivo `.pen` como parte do processo de design. Se houver imagem exportada das telas, usá-la como screenshot inicial.
+- Mencionar no README a referência visual exportada e usar a imagem das telas como screenshot inicial.
 - Explicar o limite de cinco recusas, o prazo de duas horas do pedido, os estados finais e o cancelamento local da tentativa sem cancelamento no gateway. Documentar também que o GET é leitura pura e que a reconciliação ocorre em segundo plano.
 - Documentar credenciais de teste apenas quando forem próprias de desenvolvimento e não forem segredos.
 - Se staging tiver sido testado, registrar se a atualização ocorreu por webhook via URL pública, por reconciliação ou por ambos, com instruções para reproduzir o caminho efetivamente verificado.

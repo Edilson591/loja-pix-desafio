@@ -5,7 +5,7 @@ Construir o fluxo responsivo de compra usando a API das SPECs 02 a 05, sem expor
 
 ## Referência visual
 
-- O arquivo `.pen` versionado no repositório é a referência visual oficial da implementação.
+- As imagens exportadas do desenho em `design/` são a referência visual oficial da implementação.
 - Seguir o desenho em layout, cores, espaçamentos, componentes e estados, usando CSS próprio e sem framework de interface pesado.
 - Em caso de divergência entre desenho e comportamento descrito nesta SPEC, o comportamento da SPEC prevalece; registrar a divergência para revisão de Edilson, sem resolvê-la por conta própria.
 - Estados não desenhados devem seguir o padrão visual dos componentes existentes, sem criar outra identidade visual.

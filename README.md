@@ -4,7 +4,7 @@ Loja de produtos digitais com vitrine, checkout e acompanhamento de Pix simulado
 
 ![Referência visual das telas da loja](design/page.png)
 
-O desenho editável em [`design/loja-pix.pen`](design/loja-pix.pen) fez parte do processo de design; a imagem acima é uma exportação do desenho.
+O arquivo editável do desenho foi removido por precaução após um alerta na varredura de segredos; a imagem acima e as demais imagens exportadas em `design/` permanecem como referência visual.
 
 ## Execução rápida — Docker Compose
 
