@@ -1,9 +1,9 @@
-import { BadGatewayException, ConflictException, Injectable, Logger, NotFoundException, OnApplicationBootstrap, OnApplicationShutdown } from '@nestjs/common';
-import { OrderStatus, PaymentAttempt, PaymentStatus, Prisma } from '@prisma/client';
+import { BadGatewayException, ConflictException, Inject, Injectable, Logger, NotFoundException, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
+import { OrderStatus, PaymentAttempt, PaymentStatus, Prisma, WebhookEventStatus } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../prisma.service';
 import { assertOrderTransition } from '../orders/order-state';
-import { MockGateway } from './mock.gateway';
+import { GatewayWebhook, PAYMENT_GATEWAY, PaymentGateway } from './payment-gateway';
 
 export function presentAttempt(attempt: PaymentAttempt) {
   return {
@@ -16,22 +16,40 @@ export function presentAttempt(attempt: PaymentAttempt) {
 }
 
 @Injectable()
-export class PaymentsService implements OnApplicationBootstrap, OnApplicationShutdown {
+export class PaymentsService implements OnApplicationBootstrap, OnModuleDestroy {
   private timer?: ReturnType<typeof setInterval>;
   private running = false;
+  private inFlight?: Promise<void>;
+  private intervalMs = 3000;
   private readonly logger = new Logger(PaymentsService.name);
 
-  constructor(private readonly prisma: PrismaService, private readonly gateway: MockGateway) {}
+  constructor(private readonly prisma: PrismaService, @Inject(PAYMENT_GATEWAY) private readonly gateway: PaymentGateway) {}
 
   onApplicationBootstrap(): void {
     const gatewayName = process.env.PAYMENT_GATEWAY ?? 'mock';
-    if (gatewayName !== 'mock') throw new Error('PAYMENT_GATEWAY não suportado');
-    this.timer = setInterval(() => { void this.reconcile(); }, 3000);
-    void this.reconcile();
+    if (gatewayName !== this.gateway.name) throw new Error('PAYMENT_GATEWAY não suportado');
+    this.intervalMs = Number(process.env.RECONCILIATION_INTERVAL_MS ?? 3000);
+    if (!Number.isSafeInteger(this.intervalMs) || this.intervalMs < 1000) throw new Error('RECONCILIATION_INTERVAL_MS deve ser inteiro de pelo menos 1000');
+    this.timer = setInterval(() => { this.schedule(); }, this.intervalMs);
+    this.schedule();
   }
 
-  onApplicationShutdown(): void {
+  async onModuleDestroy(): Promise<void> {
     if (this.timer) clearInterval(this.timer);
+    await this.inFlight;
+  }
+
+  private schedule(): void {
+    if (this.inFlight) return;
+    this.inFlight = this.reconcile().finally(() => { this.inFlight = undefined; });
+  }
+
+  async acceptWebhook(event: GatewayWebhook): Promise<void> {
+    try {
+      await this.prisma.webhookEvent.create({ data: { gateway: this.gateway.name, eventId: event.event_id, payload: { ...event } } });
+    } catch (error) {
+      if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== 'P2002') throw error;
+    }
   }
 
   async create(orderId: string) {
@@ -46,7 +64,7 @@ export class PaymentsService implements OnApplicationBootstrap, OnApplicationShu
         }
         const existing = await tx.paymentAttempt.findFirst({ where: { orderId, status: PaymentStatus.pending } });
         if (existing) return existing;
-        return tx.paymentAttempt.create({ data: { orderId, gateway: 'mock', idempotencyKey: randomUUID() } });
+        return tx.paymentAttempt.create({ data: { orderId, gateway: this.gateway.name, idempotencyKey: randomUUID() } });
       });
     } catch (error) {
       if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== 'P2002') throw error;
@@ -79,6 +97,16 @@ export class PaymentsService implements OnApplicationBootstrap, OnApplicationShu
     if (this.running) return;
     this.running = true;
     try {
+      const expired = await this.prisma.order.findMany({ where: { status: OrderStatus.pending, expiresAt: { lte: new Date() } }, select: { id: true }, take: 100 });
+      for (const order of expired) await this.expireOrder(order.id);
+      const events = await this.prisma.webhookEvent.findMany({
+        where: { OR: [
+          { status: WebhookEventStatus.received },
+          { status: WebhookEventStatus.failed, updatedAt: { lte: new Date(Date.now() - this.intervalMs) } },
+        ] },
+        orderBy: { createdAt: 'asc' }, take: 100,
+      });
+      for (const event of events) await this.processWebhook(event.id);
       const pending = await this.prisma.paymentAttempt.findMany({ where: { status: PaymentStatus.pending } });
       for (const attempt of pending) {
         try {
@@ -97,13 +125,54 @@ export class PaymentsService implements OnApplicationBootstrap, OnApplicationShu
     }
   }
 
-  private async applyResult(attemptId: string, status: PaymentStatus): Promise<void> {
+  private async expireOrder(orderId: string): Promise<void> {
     await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM orders WHERE id = ${orderId} FOR UPDATE`;
+      const order = await tx.order.findUnique({ where: { id: orderId } });
+      if (!order || order.status !== OrderStatus.pending || order.expiresAt > new Date()) return;
+      assertOrderTransition(order.status, OrderStatus.expired);
+      await tx.order.update({ where: { id: orderId }, data: { status: OrderStatus.expired } });
+      await tx.paymentAttempt.updateMany({ where: { orderId, status: PaymentStatus.pending }, data: { status: PaymentStatus.expired } });
+    });
+  }
+
+  async processWebhook(eventId: string): Promise<void> {
+    try {
+      await this.prisma.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT id FROM webhook_events WHERE id = ${eventId} FOR UPDATE`;
+        const event = await tx.webhookEvent.findUnique({ where: { id: eventId } });
+        if (!event || ![WebhookEventStatus.received, WebhookEventStatus.failed].includes(event.status as 'received' | 'failed')) return;
+        const payload = event.payload as unknown as GatewayWebhook;
+        const matches = await tx.paymentAttempt.findMany({ where: { gateway: event.gateway, gatewayPaymentId: payload.gateway_payment_id }, take: 2 });
+        if (matches.length !== 1) {
+          await tx.webhookEvent.update({ where: { id: eventId }, data: { status: WebhookEventStatus.needs_review, attemptCount: { increment: 1 }, lastError: 'Pagamento desconhecido ou ambíguo' } });
+          return;
+        }
+        const result = await this.applyResultInTransaction(tx, matches[0].id, payload.status as PaymentStatus);
+        await tx.webhookEvent.update({ where: { id: eventId }, data: {
+          status: result ? WebhookEventStatus.processed : WebhookEventStatus.needs_review,
+          attemptCount: { increment: 1 }, lastError: result ? null : 'Resultado conflitante ou tardio',
+          processedAt: result ? new Date() : null,
+        } });
+      });
+    } catch (error) {
+      this.logger.warn(`Falha ao processar evento ${eventId}: ${error instanceof Error ? error.message : 'erro'}`);
+      await this.prisma.webhookEvent.updateMany({ where: { id: eventId, status: { in: [WebhookEventStatus.received, WebhookEventStatus.failed] } }, data: { status: WebhookEventStatus.failed, attemptCount: { increment: 1 }, lastError: 'Falha ao processar evento' } });
+      await this.prisma.webhookEvent.updateMany({ where: { id: eventId, status: WebhookEventStatus.failed, attemptCount: { gte: 5 } }, data: { status: WebhookEventStatus.needs_review } });
+    }
+  }
+
+  private async applyResult(attemptId: string, status: PaymentStatus): Promise<void> {
+    await this.prisma.$transaction(async (tx) => { await this.applyResultInTransaction(tx, attemptId, status); });
+  }
+
+  private async applyResultInTransaction(tx: Prisma.TransactionClient, attemptId: string, status: PaymentStatus): Promise<boolean> {
       const attempt = await tx.paymentAttempt.findUniqueOrThrow({ where: { id: attemptId } });
       await tx.$queryRaw`SELECT id FROM orders WHERE id = ${attempt.orderId} FOR UPDATE`;
       const order = await tx.order.findUniqueOrThrow({ where: { id: attempt.orderId } });
       const current = await tx.paymentAttempt.findUniqueOrThrow({ where: { id: attemptId } });
-      if (order.status !== OrderStatus.pending || order.expiresAt <= new Date() || current.status !== PaymentStatus.pending) return;
+      if (current.status === status && (status !== PaymentStatus.approved || order.status === OrderStatus.paid)) return true;
+      if (order.status !== OrderStatus.pending || order.expiresAt <= new Date() || current.status !== PaymentStatus.pending) return false;
       await tx.paymentAttempt.update({ where: { id: attemptId }, data: { status } });
       if (status === PaymentStatus.approved) {
         assertOrderTransition(order.status, OrderStatus.paid);
@@ -115,6 +184,6 @@ export class PaymentsService implements OnApplicationBootstrap, OnApplicationShu
           await tx.order.update({ where: { id: order.id }, data: { status: OrderStatus.failed } });
         }
       }
-    });
+      return true;
   }
 }

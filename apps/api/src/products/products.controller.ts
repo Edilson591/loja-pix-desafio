@@ -1,28 +1,17 @@
-import { Controller, Get, NotFoundException, Param } from '@nestjs/common';
-import { PrismaService } from '../prisma.service';
+import { Controller, Get, Param } from '@nestjs/common';
+import { ProductsService } from './products.service';
 
 @Controller('products')
 export class ProductsController {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly products: ProductsService) {}
 
   @Get()
-  async list() {
-    const products = await this.prisma.product.findMany({
-      where: { active: true },
-      orderBy: { createdAt: 'asc' },
-      select: { id: true, slug: true, name: true, description: true, priceCents: true },
-    });
-    return products.map(({ priceCents, ...product }) => ({ ...product, price_cents: priceCents }));
+  list() {
+    return this.products.list();
   }
 
   @Get(':id')
-  async find(@Param('id') id: string) {
-    const product = await this.prisma.product.findFirst({
-      where: { id, active: true },
-      select: { id: true, slug: true, name: true, description: true, priceCents: true },
-    });
-    if (!product) throw new NotFoundException('Produto não encontrado');
-    const { priceCents, ...rest } = product;
-    return { ...rest, price_cents: priceCents };
+  find(@Param('id') id: string) {
+    return this.products.find(id);
   }
 }

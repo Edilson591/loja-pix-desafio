@@ -7,6 +7,10 @@ import { OrdersService } from './orders/orders.service';
 import { PaymentsController } from './payments/payments.controller';
 import { PaymentsService } from './payments/payments.service';
 import { MockGateway } from './payments/mock.gateway';
+import { WebhookController } from './payments/webhook.controller';
+import { ProductsService } from './products/products.service';
+import { HealthService } from './health/health.service';
+import { PAYMENT_GATEWAY } from './payments/payment-gateway';
 
-@Module({ controllers: [HealthController, ProductsController, OrdersController, PaymentsController], providers: [PrismaService, OrdersService, PaymentsService, MockGateway] })
+@Module({ controllers: [HealthController, ProductsController, OrdersController, PaymentsController, WebhookController], providers: [PrismaService, HealthService, ProductsService, OrdersService, PaymentsService, MockGateway, { provide: PAYMENT_GATEWAY, useExisting: MockGateway }] })
 export class AppModule {}
