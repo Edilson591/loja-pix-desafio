@@ -13,6 +13,8 @@ O back-end usa um único `AppModule` e organiza responsabilidades em `health`, `
 
 O processamento de eventos, reconciliação e expiração ocorre em segundo plano com persistência, transações e controle de concorrência. O GET de pedido é leitura pura. Foram extraídos serviços para saúde e produtos porque seus controllers acessavam diretamente o Prisma; a dependência concreta do mock no serviço e no bootstrap foi substituída pela interface injetada. Essas alterações preservam endpoints e regras existentes. A SPEC 07 adiciona Helmet, CORS restrito à origem configurada e rate limit aos POSTs do cliente.
 
+O prazo de duas horas é definido em `orders/orders.service.ts`; o limite de cinco recusas, a idempotência de tentativa, o processamento de eventos e o job de reconciliação e expiração ficam em `payments/payments.service.ts`, apoiados por constraints e transações no PostgreSQL. A revisão posterior à SPEC 07 confirmou controllers delegando aos serviços, regras de transição centralizadas e gateway injetado pela interface; não foi necessária nova refatoração. O filtro HTTP padroniza erros, e os detalhes e limitações de segurança estão registrados no README.
+
 ## Antes da SPEC 01 — ação fora do código (29/12)
 
 Consultar a documentação oficial do gateway Juntos Se Faz e solicitar credenciais de staging pelo canal indicado. Não esperar a SPEC 08: o acesso ao gateway depende de terceiros.

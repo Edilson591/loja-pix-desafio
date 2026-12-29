@@ -74,9 +74,11 @@ Front-end ──HTTP──> API NestJS ──Prisma──> PostgreSQL
 Gateway ──webhook assinado──> API ──> eventos persistidos
 ```
 
-O Nest usa um único `AppModule`, com responsabilidades agrupadas em `health`, `products`, `orders` e `payments`: saúde verifica o banco; produtos consultam o catálogo; pedidos validam entrada, preservam o valor e controlam estados; pagamentos criam tentativas, recebem eventos e executam a reconciliação. Controllers delegam a serviços; o acesso ao PostgreSQL passa pelo `PrismaService`. DTOs e `ValidationPipe` validam pedidos e rejeitam campos inesperados. Erros HTTP usam o formato padrão do Nest; a saúde do banco usa sua resposta específica de status.
+O Nest usa um único `AppModule`, com responsabilidades agrupadas em `health`, `products`, `orders` e `payments`: saúde verifica o banco; produtos consultam o catálogo; pedidos validam entrada, preservam o valor e controlam estados; pagamentos criam tentativas, recebem eventos e executam a reconciliação. São grupos de arquivos e providers, não módulos Nest separados. Controllers delegam a serviços; o acesso ao PostgreSQL passa pelo `PrismaService`. DTOs e `ValidationPipe` validam pedidos e rejeitam campos inesperados. O `HttpExceptionFilter` padroniza erros HTTP com `statusCode`, `error` e `message`, sem stack trace na resposta; a saúde indisponível também informa o estado do banco.
 
 `PaymentGateway` é a interface injetada nos serviços e na entrada de webhooks. O único adapter implementado é o **mock**, selecionado por `PAYMENT_GATEWAY=mock`; o adapter real está previsto para a SPEC 08 e ainda não pode ser selecionado. O mock autentica assinaturas sobre os bytes originais antes do parse JSON. Para staging real, o adapter e a autenticação devem seguir a documentação efetiva do provedor.
+
+O prazo de duas horas é definido em `orders/orders.service.ts`. Em `payments/payments.service.ts` ficam o limite de cinco recusas, a criação idempotente de tentativas, o processamento dos eventos e o job de reconciliação e expiração. O job evita sobreposição na mesma instância e aguarda a execução em andamento ao encerrar; os locks e as transações tratam concorrência no banco. A migration de tentativas contém o índice parcial único, e a de eventos garante unicidade por gateway e ID do evento.
 
 ### Estados e idempotência
 
